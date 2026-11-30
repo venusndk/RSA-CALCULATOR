@@ -1,4 +1,4 @@
-# CYBERGUARD · RSA Lab
+# VENUS-DEV · RSA Lab
 
 A clean, offline RSA teaching tool in pure Python — **φ(n) calculator, key
 forge, encrypt/decrypt, and a weak-key audit lab**. Built around the classroom
