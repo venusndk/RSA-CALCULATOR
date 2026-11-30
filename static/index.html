@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA Lab</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand"><span class="logo">Φ</span> RSA Lab</div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="phi">φ(n)</button>
+      <button class="tab" data-tab="keys">Keys</button>
+      <button class="tab" data-tab="crypt">Encrypt</button>
+      <button class="tab" data-tab="audit">Audit</button>
+    </nav>
+  </header>
+
+  <!-- PHI -->
+  <section class="panel active" id="panel-phi">
+    <div class="card">
+      <h2>Euler's totient</h2>
+      <div class="row end">
+        <label class="field"><span>n</span>
+          <input id="phi-n" type="text" value="437" inputmode="numeric"
+                 onkeydown="if(event.key==='Enter')App.phi()"></label>
+        <button class="go" onclick="App.phi()">Compute</button>
+        <button class="go ghost" onclick="App.setPhi(3233)">3233</button>
+      </div>
+      <div id="phi-out"></div>
+    </div>
+  </section>
+
+  <!-- KEYS -->
+  <section class="panel" id="panel-keys">
+    <div class="grid2">
+      <div class="card">
+        <h2>Key pair</h2>
+        <div class="row">
+          <label class="field"><span>p</span><input id="k-p" value="19"></label>
+          <label class="field"><span>q</span><input id="k-q" value="23"></label>
+          <label class="field"><span>e</span><input id="k-e" value="43" placeholder="auto"></label>
+        </div>
+        <button class="go" onclick="App.keys()">Build</button>
+        <div class="divider"></div>
+        <div class="row end">
+          <label class="field"><span>Bits</span>
+            <select id="k-bits">
+              <option>16</option><option selected>32</option><option>48</option>
+              <option>64</option><option>96</option><option>128</option>
+            </select></label>
+          <button class="go ghost" onclick="App.genKeys()">Random</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Keys</h2>
+        <div class="result" id="keys-out"></div>
+      </div>
+    </div>
+    <div class="card" id="euclid-card" style="display:none">
+      <h2>d = e⁻¹ mod φ</h2>
+      <div id="euclid-out"></div>
+    </div>
+  </section>
+
+  <!-- CRYPT -->
+  <section class="panel" id="panel-crypt">
+    <div class="grid2">
+      <div class="card">
+        <h2>Encrypt <em>C = Mᵉ mod n</em></h2>
+        <label class="field"><span>M</span>
+          <textarea id="c-msg" placeholder="65 or HELLO">65</textarea></label>
+        <div class="row">
+          <label class="field"><span>e</span><input id="c-e" value="43"></label>
+          <label class="field"><span>n</span><input id="c-n" value="437"></label>
+        </div>
+        <button class="go" onclick="App.encrypt()">Encrypt</button>
+        <div class="result" id="enc-out"></div>
+      </div>
+      <div class="card">
+        <h2>Decrypt <em>M = Cᵈ mod n</em></h2>
+        <label class="field"><span>C</span>
+          <textarea id="d-c" placeholder="293">293</textarea></label>
+        <div class="row">
+          <label class="field"><span>d</span><input id="d-d" value="175"></label>
+          <label class="field"><span>n</span><input id="d-n" value="437"></label>
+        </div>
+        <button class="go" onclick="App.decrypt()">Decrypt</button>
+        <div class="result" id="dec-out"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUDIT -->
+  <section class="panel" id="panel-audit">
+    <div class="card">
+      <h2>Key audit</h2>
+      <div class="row end wrap-sm">
+        <label class="field grow2"><span>n</span><input id="a-n" value="437"></label>
+        <label class="field"><span>e</span><input id="a-e" value="43"></label>
+        <label class="field"><span>Method</span>
+          <select id="a-method">
+            <option value="auto">Auto</option>
+            <option value="fermat">Fermat</option>
+            <option value="trial">Trial division</option>
+            <option value="rho">Pollard ρ</option>
+            <option value="wiener">Wiener</option>
+          </select></label>
+        <button class="go" onclick="App.audit()">Run</button>
+      </div>
+      <div class="presets">
+        <span class="muted">Weak key</span>
+        <button class="chip" onclick="App.weak('small')">Tiny n</button>
+        <button class="chip" onclick="App.weak('close')">Close primes</button>
+      </div>
+      <div class="result" id="audit-out"></div>
+    </div>
+  </section>
+
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
