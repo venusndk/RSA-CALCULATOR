@@ -13,7 +13,7 @@ No internet. No pip installs. Standard library only.
 ## Run it
 
 ```bash
-cd cyberguard-rsa-lab
+cd RSA-PROJECT
 python3 rsa_lab.py
 ```
 
