@@ -38,7 +38,7 @@ const App = {
     try {
       const d = await post("/api/phi", { n: $("phi-n").value });
       const fac = d.factors.map((f) => (f.k > 1 ? `${f.p}<sup>${f.k}</sup>` : `${f.p}`)).join(" × ");
-      const pretty = (s) => esc(s).replace(/phi/g, "φ").replace(/ x /g, " × ").replace(/ - /g, " − ").replace(/\^2/g, "²");
+      const pretty = (s) => esc(s).replace(/phi/g, "φ").replace(/ x /g, " × ").replace(/ - /g, " − ").replace(/\^1\b/g, "").replace(/\^(\d+)/g, "<sup>$1</sup>");
       const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 
       let html = `<div class="hero">
@@ -46,10 +46,7 @@ const App = {
           <div class="hero-side"><div class="hero-k">${d.is_prime ? "prime" : "factors"}</div><div class="fac">${fac || d.n}</div></div>
         </div>`;
 
-      html += `<div class="stats">${stat("n", d.n)}`;
-      if (d.rsa) html += stat("p", d.rsa.p) + stat("q", d.rsa.q);
-      html += `<div class="stat"><div class="k">φ / n</div><div class="v">${d.ratio.toFixed(4)}</div>
-          <div class="meter"><i style="width:${(d.ratio * 100).toFixed(1)}%"></i></div></div></div>`;
+      if (d.rsa) html += `<div class="stats">${stat("n", d.n)}${stat("p", d.rsa.p)}${stat("q", d.rsa.q)}</div>`;
 
       const lines = d.steps.filter((s) => !s.startsWith("Factorize")).map(pretty);
       if (d.rsa) lines.push(pretty(d.rsa.quadratic.split(/->|→/).pop().trim()) + `  ·  Δ = ${d.rsa.discriminant}`);
