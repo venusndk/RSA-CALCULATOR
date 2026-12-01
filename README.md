@@ -13,7 +13,7 @@ No internet. No pip installs. Standard library only.
 ## Run it
 
 ```bash
-cd RSA-PROJECT
+cd RSA-CALCULATOR
 python3 rsa_lab.py
 ```
 
