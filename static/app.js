@@ -31,26 +31,25 @@ document.querySelectorAll(".tab").forEach((t) =>
 
 const App = {
   /* PHI */
-  setPhi(n) { $("phi-n").value = n; App.phi(); },
+  setPhi(p, q) { $("phi-p").value = p; $("phi-q").value = q; App.phi(); },
 
   async phi() {
     spin("phi-out");
     try {
-      const d = await post("/api/phi", { n: $("phi-n").value });
-      const fac = d.factors.map((f) => (f.k > 1 ? `${f.p}<sup>${f.k}</sup>` : `${f.p}`)).join(" × ");
-      const pretty = (s) => esc(s).replace(/phi/g, "φ").replace(/ x /g, " × ").replace(/ - /g, " − ").replace(/\^1\b/g, "").replace(/\^(\d+)/g, "<sup>$1</sup>");
+      const d = await post("/api/phi", { p: $("phi-p").value, q: $("phi-q").value });
+      const pretty = (s) => esc(s).replace(/phi/g, "φ").replace(/ x /g, " × ").replace(/ - /g, " − ").replace(/\^(\d+)/g, "<sup>$1</sup>");
       const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 
       let html = `<div class="hero">
           <div><div class="hero-k">φ(${d.n})</div><div class="hero-v">${d.phi}</div></div>
-          <div class="hero-side"><div class="hero-k">${d.is_prime ? "prime" : "factors"}</div><div class="fac">${fac || d.n}</div></div>
+          <div class="hero-side"><div class="hero-k">n = p × q</div><div class="fac">${d.p} × ${d.q}</div></div>
         </div>`;
 
-      if (d.rsa) html += `<div class="stats">${stat("n", d.n)}${stat("p", d.rsa.p)}${stat("q", d.rsa.q)}</div>`;
+      html += `<div class="stats">${stat("p", d.p)}${stat("q", d.q)}${stat("n", d.n)}</div>`;
 
-      const lines = d.steps.filter((s) => !s.startsWith("Factorize")).map(pretty);
-      if (d.rsa) lines.push(pretty(d.rsa.quadratic.split(/->|→/).pop().trim()) + `  ·  Δ = ${d.rsa.discriminant}`);
-      html += `<div class="derive">${lines.map((l) => `<div${l.endsWith(`= ${d.phi}.`) || l.endsWith(`= ${d.phi}`) ? ' class="hl"' : ""}>${l}</div>`).join("")}</div>`;
+      const lines = d.steps.map(pretty);
+      lines[lines.length - 1] = lines[lines.length - 1].split(/-&gt;/).pop().trim() + `  ·  Δ = ${d.discriminant}`;
+      html += `<div class="derive">${lines.map((l) => `<div${l.endsWith(`= ${d.phi}`) ? ' class="hl"' : ""}>${l}</div>`).join("")}</div>`;
 
       $("phi-out").innerHTML = html;
     } catch (e) { errBox("phi-out", e); }
@@ -71,25 +70,44 @@ const App = {
       html += `<div class="keybox pub"><span class="tag">public</span> (${d.e}, ${d.n})</div>
         <div class="keybox priv"><span class="tag">private</span> (${d.d}, ${d.n})</div>
         <div class="btn-row" style="margin-top:14px">
-          <button class="go ghost" onclick="App.sendToCrypt(${d.e},${d.d},${d.n})">Use keys →</button>
+          <button class="go ghost" onclick="App.sendToCrypt('${d.p}','${d.q}','${d.e}','${d.d}')">Use keys →</button>
         </div>`;
     }
     $("keys-out").innerHTML = html;
 
     if (d.table) {
-      const t = d.table;
-      let rows = "";
-      t.rows.forEach((r) => {
-        rows += `<tr><td>${r.q}</td><td>${r.r1}</td><td>${r.r2}</td><td>${r.r}</td><td>${r.t1}</td><td>${r.t2}</td><td class="hl">${r.t}</td></tr>`;
-      });
-      rows += `<tr class="final"><td>—</td><td>${t.final.r1}</td><td>${t.final.r2}</td><td>—</td><td>${t.final.t1}</td><td>${t.final.t2}</td><td>—</td></tr>`;
-      $("euclid-out").innerHTML =
-        `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>q</th><th>r₁</th><th>r₂</th><th>r</th><th>t₁</th><th>t₂</th><th>t</th></tr></thead><tbody>${rows}</tbody></table></div>
-         <div class="steps"><div>gcd = <b>${t.gcd}</b>${t.inverse !== null ? ` · d = <b>${t.inverse}</b>` : " · no inverse"}</div></div>`;
+      $("euclid-out").innerHTML = App.euclidTable(d.table, "d");
       $("euclid-card").style.display = "block";
     } else {
       $("euclid-card").style.display = "none";
     }
+  },
+
+  euclidTable(t, name) {
+    let rows = "";
+    t.rows.forEach((r) => {
+      rows += `<tr><td>${r.q}</td><td>${r.r1}</td><td>${r.r2}</td><td>${r.r}</td><td>${r.t1}</td><td>${r.t2}</td><td class="hl">${r.t}</td></tr>`;
+    });
+    rows += `<tr class="final"><td>—</td><td>${t.final.r1}</td><td>${t.final.r2}</td><td>—</td><td>${t.final.t1}</td><td>${t.final.t2}</td><td>—</td></tr>`;
+    return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>q</th><th>r₁</th><th>r₂</th><th>r</th><th>t₁</th><th>t₂</th><th>t</th></tr></thead><tbody>${rows}</tbody></table></div>
+       <div class="steps"><div>gcd = <b>${t.gcd}</b>${t.inverse !== null ? ` · ${name} = <b>${t.inverse}</b>` : " · no inverse"}</div></div>`;
+  },
+
+  /* key derivation shown above each encrypt/decrypt result */
+  keySteps(k, need) {
+    const pretty = (s) => esc(s).replace(/phi/g, "φ").replace(/ x /g, " × ").replace(/ - /g, " − ")
+      .replace(/-&gt;/g, "→").replace(/\^(-?\d+)/g, "<sup>$1</sup>");
+    let html = `<div class="label">Key (${need === "e" ? "public" : "private"})</div>`;
+    html += `<div class="derive">${k.steps.map((l) => `<div>${pretty(l)}</div>`).join("")}</div>`;
+    if (k.table) html += App.euclidTable(k.table, need);
+    html += need === "e"
+      ? `<div class="keybox pub"><span class="tag">public</span> (e, n) = (${k.e}, ${k.n})</div>`
+      : `<div class="keybox priv"><span class="tag">private</span> (d, n) = (${k.d}, ${k.n})</div>`;
+    return html;
+  },
+
+  keyInputs() {
+    return { p: $("x-p").value, q: $("x-q").value, e: $("x-e").value, d: $("x-d").value };
   },
 
   useE(e) { $("k-e").value = e; App.keys(); },
@@ -111,8 +129,8 @@ const App = {
     } catch (e) { errBox("keys-out", e); }
   },
 
-  sendToCrypt(e, d, n) {
-    $("c-e").value = e; $("c-n").value = n; $("d-d").value = d; $("d-n").value = n;
+  sendToCrypt(p, q, e, d) {
+    $("x-p").value = p; $("x-q").value = q; $("x-e").value = e; $("x-d").value = d;
     document.querySelector('.tab[data-tab="crypt"]').click();
   },
 
@@ -127,9 +145,10 @@ const App = {
   async encrypt() {
     spin("enc-out");
     try {
-      const d = await post("/api/encrypt", { message: $("c-msg").value, e: $("c-e").value, n: $("c-n").value });
-      $("enc-out").innerHTML =
-        `<div class="keybox pub"><span class="tag">C</span> ${d.cipher.join(", ")}</div>
+      const d = await post("/api/encrypt", { message: $("c-msg").value, ...App.keyInputs() });
+      $("enc-out").innerHTML = App.keySteps(d.key, "e") +
+        `<div class="label">C = M<sup>${d.key.e}</sup> mod ${d.key.n}</div>
+         <div class="keybox pub"><span class="tag">C</span> ${d.cipher.join(", ")}</div>
          ${App.modpowSteps(d.steps)}
          <div class="btn-row" style="margin-top:12px"><button class="go ghost" onclick="App.toDecrypt('${d.cipher.join(" ")}')">Decrypt →</button></div>`;
     } catch (e) { errBox("enc-out", e); }
@@ -140,8 +159,10 @@ const App = {
   async decrypt() {
     spin("dec-out");
     try {
-      const d = await post("/api/decrypt", { cipher: $("d-c").value, d: $("d-d").value, n: $("d-n").value });
-      let out = `<div class="keybox priv"><span class="tag">M</span> ${d.plain.join(", ")}</div>`;
+      const d = await post("/api/decrypt", { cipher: $("d-c").value, ...App.keyInputs() });
+      let out = App.keySteps(d.key, "d") +
+        `<div class="label">M = C<sup>${d.key.d}</sup> mod ${d.key.n}</div>
+         <div class="keybox priv"><span class="tag">M</span> ${d.plain.join(", ")}</div>`;
       if (d.text) out += `<div class="keybox pub"><span class="tag">text</span> ${esc(d.text)}</div>`;
       out += App.modpowSteps(d.steps);
       $("dec-out").innerHTML = out;

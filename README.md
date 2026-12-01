@@ -25,11 +25,10 @@ Press `Ctrl+C` to stop. Python 3.10+.
 ## What each tab does
 
 ### 1. φ(n) Calculator
-- Factorizes `n` (Miller–Rabin + Pollard rho) and shows φ(n) step by step.
-- Detects an RSA modulus `n = p·q` and verifies it with the board identity
-  `p² + p(φ(n) − n − 1) + n = 0`, showing the discriminant and both roots.
-- Draws a **coprime map**: every number 1..n coloured green if it is coprime
-  with n — the set that φ(n) counts.
+- Follows the RSA algorithm in order: enter two different primes `p` and `q`,
+  the lab computes `n = p × q`, then `φ(n) = (p − 1)(q − 1)`, step by step.
+- Verifies the result with the board identity
+  `p² + p(φ(n) − n − 1) + n = 0`, showing the discriminant.
 
 ### 2. Key Forge
 - Enter two primes (or generate a random pair, 16–128 bits).
@@ -38,6 +37,11 @@ Press `Ctrl+C` to stop. Python 3.10+.
   to compute `d = e⁻¹ mod φ`, then the public and private keys.
 
 ### 3. Encrypt / Decrypt
+- The key is entered as primes `p`, `q`, plus `e` and `d` (both optional);
+  `n` is never typed in, it is computed as `p × q`, then `φ(n) = (p − 1)(q − 1)`.
+- If `e` is blank it is chosen (65537 if it fits, else the smallest e with
+  gcd(e, φ) = 1, or `d⁻¹ mod φ` when `d` is given). If `d` is blank it is
+  computed as `e⁻¹ mod φ` with the Extended Euclidean table shown.
 - `C = Mᵉ mod n` and `M = Cᵈ mod n`, with every **square-and-multiply** step.
 - Numbers or text (text longer than n is handled per character).
 

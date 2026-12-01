@@ -196,6 +196,27 @@ def phi_report(n: int) -> dict:
     }
 
 
+def phi_from_primes(p: int, q: int) -> dict:
+    """RSA algorithm order: choose primes p, q -> n = p*q -> phi(n) = (p-1)(q-1)."""
+    if not is_prime(p):
+        raise ValueError(f"p = {p} is not prime")
+    if not is_prime(q):
+        raise ValueError(f"q = {q} is not prime")
+    if p == q:
+        raise ValueError("p and q must be two different primes")
+    n = p * q
+    phi = (p - 1) * (q - 1)
+    b = phi - n - 1                       # = -(p + q)
+    steps = [
+        f"n = p x q = {p} x {q} = {n}",
+        "phi(n) = (p - 1) x (q - 1)",
+        f"phi(n) = ({p} - 1) x ({q} - 1) = {p - 1} x {q - 1} = {phi}",
+        f"Check: p^2 + p(phi - n - 1) + n = 0  ->  p^2 - {-b}p + {n} = 0",
+    ]
+    return {"p": p, "q": q, "n": n, "phi": phi, "bits": n.bit_length(),
+            "steps": steps, "discriminant": b * b - 4 * n}
+
+
 # ---------------------------------------------------------------------------
 # Extended Euclid (table form) and modular inverse
 # ---------------------------------------------------------------------------
@@ -261,6 +282,76 @@ def modpow_steps(base: int, exp: int, mod: int, max_rows: int = 64) -> dict:
 # Keys, encryption, decryption
 # ---------------------------------------------------------------------------
 
+def choose_e(phi: int) -> tuple[int, str]:
+    """Default public exponent: 65537 when it fits, else the smallest valid e."""
+    if 65537 < phi and math.gcd(65537, phi) == 1:
+        return 65537, "the standard choice e = 65537"
+    e = 3
+    while math.gcd(e, phi) != 1:   # phi is even, so only odd e can work
+        e += 2
+    if e >= phi:
+        raise ValueError(f"phi(n) = {phi} is too small to choose e; use larger primes")
+    return e, "the smallest e > 1 with gcd(e, phi(n)) = 1"
+
+
+def _check_exponent(name: str, x: int, phi: int) -> None:
+    if not 1 < x < phi:
+        raise ValueError(f"{name} must satisfy 1 < {name} < phi(n) = {phi}")
+    g = math.gcd(x, phi)
+    if g != 1:
+        raise ValueError(f"gcd({name}, phi(n)) = gcd({x}, {phi}) = {g}, "
+                         f"so {name} has no inverse mod phi(n); pick another {name}")
+
+
+def resolve_key(p: int, q: int, e: int | None, d: int | None, need: str) -> dict:
+    """
+    Follow the RSA algorithm from the primes to the exponent the operation
+    needs ('e' to encrypt, 'd' to decrypt), deriving whatever was not given.
+    """
+    base = phi_from_primes(p, q)
+    n, phi = base["n"], base["phi"]
+    steps = [base["steps"][0], base["steps"][2]]
+    table = None
+
+    if e is not None:
+        _check_exponent("e", e, phi)
+    if d is not None:
+        _check_exponent("d", d, phi)
+    if e is not None and d is not None and e * d % phi != 1:
+        raise ValueError(f"e x d mod phi(n) = {e} x {d} mod {phi} = {e * d % phi}, not 1, "
+                         "so e and d are not a key pair; clear d to compute it")
+
+    if need == "e":
+        if e is not None:
+            steps.append(f"e = {e} (given): gcd({e}, {phi}) = 1")
+        elif d is not None:
+            table = egcd_table(d, phi)
+            e = table["inverse"]
+            steps.append(f"e not given, d = {d} given -> e = d^-1 mod phi(n) (extended Euclid) = {e}")
+        else:
+            e, why = choose_e(phi)
+            steps.append(f"e not given -> choose {why}: e = {e}, gcd({e}, {phi}) = 1")
+        return {"p": p, "q": q, "n": n, "phi": phi, "e": e, "d": d,
+                "steps": steps, "table": table}
+
+    # need == "d"
+    if d is not None:
+        steps.append(f"d = {d} (given)" + (f": e x d mod phi(n) = {e} x {d} mod {phi} = 1"
+                                            if e is not None else ""))
+    else:
+        if e is not None:
+            steps.append(f"e = {e} (given): gcd({e}, {phi}) = 1")
+        else:
+            e, why = choose_e(phi)
+            steps.append(f"e not given -> choose {why}: e = {e}, gcd({e}, {phi}) = 1")
+        table = egcd_table(e, phi)
+        d = table["inverse"]
+        steps.append(f"d not given -> d = e^-1 mod phi(n) (extended Euclid) = {d}")
+        steps.append(f"Check: e x d mod phi(n) = {e} x {d} mod {phi} = {e * d % phi}")
+    return {"p": p, "q": q, "n": n, "phi": phi, "e": e, "d": d,
+            "steps": steps, "table": table}
+
+
 def build_keys(p: int, q: int, e: int | None = None) -> dict:
     if not is_prime(p) or not is_prime(q):
         raise ValueError("p and q must both be prime")
@@ -269,7 +360,7 @@ def build_keys(p: int, q: int, e: int | None = None) -> dict:
     n = p * q
     phi = (p - 1) * (q - 1)
     if e is None:
-        e = 65537 if 65537 < phi and math.gcd(65537, phi) == 1 else valid_e_candidates(phi, 1)[0]
+        e, _ = choose_e(phi)
     if not 1 < e < phi:
         raise ValueError(f"e must satisfy 1 < e < phi(n) = {phi}")
     table = egcd_table(e, phi)

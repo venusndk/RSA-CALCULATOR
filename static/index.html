@@ -15,7 +15,7 @@
       <button class="tab active" data-tab="phi">φ(n)</button>
       <button class="tab" data-tab="keys">Keys</button>
       <button class="tab" data-tab="crypt">Encrypt</button>
-      <button class="tab" data-tab="audit">Audit</button>
+      <!-- <button class="tab" data-tab="audit">Audit</button> -->
     </nav>
   </header>
 
@@ -24,11 +24,14 @@
     <div class="card">
       <h2>Euler's totient</h2>
       <div class="row end">
-        <label class="field"><span>n</span>
-          <input id="phi-n" type="text" value="437" inputmode="numeric"
+        <label class="field"><span>p (prime)</span>
+          <input id="phi-p" type="text" value="19" inputmode="numeric"
                  onkeydown="if(event.key==='Enter')App.phi()"></label>
-        <button class="go" onclick="App.phi()">Compute</button>
-        <button class="go ghost" onclick="App.setPhi(3233)">3233</button>
+        <label class="field"><span>q (prime)</span>
+          <input id="phi-q" type="text" value="23" inputmode="numeric"
+                 onkeydown="if(event.key==='Enter')App.phi()"></label>
+        <button class="go" onclick="App.phi()">Compute n, φ(n)</button>
+        <button class="go ghost" onclick="App.setPhi(61, 53)">61 × 53</button>
       </div>
       <div id="phi-out"></div>
     </div>
@@ -68,15 +71,20 @@
 
   <!-- CRYPT -->
   <section class="panel" id="panel-crypt">
+    <div class="card">
+      <h2>Key <em>n = p × q · φ(n) = (p − 1)(q − 1)</em></h2>
+      <div class="row wrap-sm">
+        <label class="field"><span>p (prime)</span><input id="x-p" value="19" inputmode="numeric"></label>
+        <label class="field"><span>q (prime)</span><input id="x-q" value="23" inputmode="numeric"></label>
+        <label class="field"><span>e (blank = choose)</span><input id="x-e" value="43" placeholder="auto" inputmode="numeric"></label>
+        <label class="field"><span>d (blank = compute)</span><input id="x-d" value="" placeholder="auto" inputmode="numeric"></label>
+      </div>
+    </div>
     <div class="grid2">
       <div class="card">
         <h2>Encrypt <em>C = Mᵉ mod n</em></h2>
         <label class="field"><span>M</span>
-          <textarea id="c-msg" placeholder="65 or HELLO">65</textarea></label>
-        <div class="row">
-          <label class="field"><span>e</span><input id="c-e" value="43"></label>
-          <label class="field"><span>n</span><input id="c-n" value="437"></label>
-        </div>
+          <textarea id="c-msg" placeholder="65">65</textarea></label>
         <button class="go" onclick="App.encrypt()">Encrypt</button>
         <div class="result" id="enc-out"></div>
       </div>
@@ -84,10 +92,6 @@
         <h2>Decrypt <em>M = Cᵈ mod n</em></h2>
         <label class="field"><span>C</span>
           <textarea id="d-c" placeholder="293">293</textarea></label>
-        <div class="row">
-          <label class="field"><span>d</span><input id="d-d" value="175"></label>
-          <label class="field"><span>n</span><input id="d-n" value="437"></label>
-        </div>
         <button class="go" onclick="App.decrypt()">Decrypt</button>
         <div class="result" id="dec-out"></div>
       </div>

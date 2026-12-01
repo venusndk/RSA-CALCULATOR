@@ -42,8 +42,11 @@ def clamp_int(raw, name, low=None, high=None):
 # ---------------------------------------------------------------------------
 
 def api_phi(body):
-    n = clamp_int(body.get("n"), "n", 1, MAX_N)
-    return core.phi_report(n)
+    """Follow the RSA algorithm: primes p, q -> n = p*q -> phi(n)."""
+    limit = 1 << (MAX_BITS // 2 + 2)
+    p = clamp_int(body.get("p"), "p", 2, limit)
+    q = clamp_int(body.get("q"), "q", 2, limit)
+    return core.phi_from_primes(p, q)
 
 
 def api_coprime(body):
@@ -76,15 +79,30 @@ def api_keys(body):
     return core.build_keys(p, q, e)
 
 
+def optional_int(raw, name):
+    """Blank means 'not given' (derive it); anything else must be a number."""
+    return clamp_int(raw, name) if str(raw if raw is not None else "").strip() else None
+
+
+def key_from_body(body, need):
+    limit = 1 << (MAX_BITS // 2 + 2)
+    p = clamp_int(body.get("p"), "p", 2, limit)
+    q = clamp_int(body.get("q"), "q", 2, limit)
+    e = optional_int(body.get("e"), "e")
+    d = optional_int(body.get("d"), "d")
+    return core.resolve_key(p, q, e, d, need)
+
+
 def api_encrypt(body):
-    e = clamp_int(body.get("e"), "e", 2)
-    n = clamp_int(body.get("n"), "n", 3, MAX_N)
-    return core.encrypt_message(str(body.get("message", "")), e, n)
+    key = key_from_body(body, "e")
+    out = core.encrypt_message(str(body.get("message", "")), key["e"], key["n"])
+    out["key"] = key
+    return out
 
 
 def api_decrypt(body):
-    d = clamp_int(body.get("d"), "d", 1)
-    n = clamp_int(body.get("n"), "n", 3, MAX_N)
+    key = key_from_body(body, "d")
+    d, n = key["d"], key["n"]
     raw = body.get("cipher", "")
     try:
         cipher = [int(x) for x in str(raw).replace(",", " ").split()]
@@ -92,7 +110,12 @@ def api_decrypt(body):
         raise ValueError("cipher must be space- or comma-separated integers")
     if not cipher:
         raise ValueError("no ciphertext supplied")
-    return core.decrypt_message(cipher, d, n, body.get("mode", "auto"))
+    bad = [c for c in cipher if not 0 <= c < n]
+    if bad:
+        raise ValueError(f"every C must satisfy 0 <= C < n ({n}); got {bad[0]}")
+    out = core.decrypt_message(cipher, d, n, body.get("mode", "auto"))
+    out["key"] = key
+    return out
 
 
 def api_audit(body):
