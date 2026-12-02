@@ -42,7 +42,10 @@ def clamp_int(raw, name, low=None, high=None):
 # ---------------------------------------------------------------------------
 
 def api_phi(body):
-    """Follow the RSA algorithm: primes p, q -> n = p*q -> phi(n)."""
+    """Either primes p, q -> n = p*q -> phi(n), or a single n -> factorize -> phi(n)."""
+    if str(body.get("n") or "").strip():
+        n = clamp_int(body.get("n"), "n", 1, MAX_N)
+        return core.phi_report(n)
     limit = 1 << (MAX_BITS // 2 + 2)
     p = clamp_int(body.get("p"), "p", 2, limit)
     q = clamp_int(body.get("q"), "q", 2, limit)

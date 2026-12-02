@@ -33,15 +33,15 @@ Press `Ctrl+C` to stop. Python 3.10+.
 ### 2. Key Forge
 - Enter two primes (or generate a random pair, 16–128 bits).
 - Lists valid public exponents `e` (coprime with φ).
-- Shows the full **Extended Euclidean table** `q | r₁ | r₂ | r | t₁ | t₂ | t`
+- Shows the full **Extended Euclidean table** `Q | A1 A2 A3 | B1 B2 B3`
+  (start `(1, 0, φ)` / `(0, 1, e)`, stop when `B3 = 1`, then `d = B2 mod φ`)
   to compute `d = e⁻¹ mod φ`, then the public and private keys.
 
 ### 3. Encrypt / Decrypt
-- The key is entered as primes `p`, `q`, plus `e` and `d` (both optional);
+- Choose **Encrypt** or **Decrypt**. Both take the primes `p`, `q` and the public exponent `e`;
   `n` is never typed in, it is computed as `p × q`, then `φ(n) = (p − 1)(q − 1)`.
-- If `e` is blank it is chosen (65537 if it fits, else the smallest e with
-  gcd(e, φ) = 1, or `d⁻¹ mod φ` when `d` is given). If `d` is blank it is
-  computed as `e⁻¹ mod φ` with the Extended Euclidean table shown.
+- For decryption, `d` is calculated from the key equation `e · d ≡ 1 (mod φ(n))`,
+  i.e. `d = e⁻¹ mod φ(n)`, with the Extended Euclidean table shown.
 - `C = Mᵉ mod n` and `M = Cᵈ mod n`, with every **square-and-multiply** step.
 - Numbers or text (text longer than n is handled per character).
 

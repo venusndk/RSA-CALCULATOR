@@ -222,19 +222,30 @@ def phi_from_primes(p: int, q: int) -> dict:
 # ---------------------------------------------------------------------------
 
 def egcd_table(e: int, phi: int) -> dict:
-    """Extended Euclidean algorithm in the q | r1 | r2 | r | t1 | t2 | t format."""
-    r1, r2, t1, t2 = phi, e, 0, 1
-    rows = []
-    while r2 > 0:
-        q = r1 // r2
-        r = r1 - q * r2
-        t = t1 - q * t2
-        rows.append({"q": q, "r1": r1, "r2": r2, "r": r, "t1": t1, "t2": t2, "t": t})
-        r1, r2, t1, t2 = r2, r, t2, t
-    gcd = r1
-    d = t1 % phi if gcd == 1 else None
-    return {"rows": rows, "final": {"r1": r1, "r2": r2, "t1": t1, "t2": t2},
-            "gcd": gcd, "inverse": d}
+    """
+    Extended Euclidean algorithm in the Q | A1 A2 A3 | B1 B2 B3 format:
+      (A1, A2, A3) = (1, 0, phi),  (B1, B2, B3) = (0, 1, e)
+      repeat: Q = A3 // B3;  (A, B) <- (B, A - Q x B)
+      stop when B3 = 1 (inverse = B2 mod phi) or B3 = 0 (gcd = A3, no inverse)
+    """
+    a, b = (1, 0, phi), (0, 1, e)
+
+    def row(q):
+        return {"q": q, "a1": a[0], "a2": a[1], "a3": a[2],
+                "b1": b[0], "b2": b[1], "b3": b[2]}
+
+    rows = [row(None)]
+    while b[2] not in (0, 1):
+        q = a[2] // b[2]
+        a, b = b, tuple(x - q * y for x, y in zip(a, b))
+        rows.append(row(q))
+    if b[2] == 1:
+        gcd, b2 = 1, b[1]
+        inverse = b2 % phi
+    else:
+        gcd, b2, inverse = a[2], None, None
+    return {"rows": rows, "phi": phi, "e": e, "gcd": gcd,
+            "b2": b2, "inverse": inverse}
 
 
 def mod_inverse(a: int, m: int) -> int:
@@ -303,15 +314,42 @@ def _check_exponent(name: str, x: int, phi: int) -> None:
                          f"so {name} has no inverse mod phi(n); pick another {name}")
 
 
+def _solve_key_equation(known_name: str, known: int, phi: int) -> tuple[int, dict, list[str]]:
+    """
+    Solve e x d = 1 (mod phi(n)) for the missing exponent, given the other one.
+    Returns (value, extended-Euclid table, explanation lines).
+    """
+    unknown_name = "d" if known_name == "e" else "e"
+    table = egcd_table(known, phi)
+    x = table["inverse"]
+    e, d = (known, x) if known_name == "e" else (x, known)
+    k = (e * d - 1) // phi
+    filled = f"{known} x d" if known_name == "e" else f"e x {known}"
+    steps = [
+        "Key equation: e x d ≡ 1 (mod phi(n))",
+        f"{filled} ≡ 1 (mod {phi})",
+        f"{unknown_name} = {known_name}^-1 mod phi(n) = {known}^-1 mod {phi}"
+        f" (extended Euclid, table below) = {x}",
+        f"Check: e x d = {e} x {d} = {e * d} = {k} x {phi} + 1"
+        f"  ->  e x d mod phi(n) = 1",
+    ]
+    return x, table, steps
+
+
 def resolve_key(p: int, q: int, e: int | None, d: int | None, need: str) -> dict:
     """
-    Follow the RSA algorithm from the primes to the exponent the operation
-    needs ('e' to encrypt, 'd' to decrypt), deriving whatever was not given.
+    Follow the RSA algorithm from the primes to the full key pair, solving
+    e x d = 1 (mod phi(n)) step by step:
+      - e given -> d is calculated from it
+      - d given -> e is calculated from it
+      - both given -> they must satisfy the equation; encrypt ('e') shows how
+        d follows from e, decrypt ('d') shows how e follows from d
     """
+    if e is None and d is None:
+        raise ValueError("enter e or d: the other one is calculated from e x d ≡ 1 (mod phi(n))")
     base = phi_from_primes(p, q)
     n, phi = base["n"], base["phi"]
     steps = [base["steps"][0], base["steps"][2]]
-    table = None
 
     if e is not None:
         _check_exponent("e", e, phi)
@@ -319,37 +357,28 @@ def resolve_key(p: int, q: int, e: int | None, d: int | None, need: str) -> dict
         _check_exponent("d", d, phi)
     if e is not None and d is not None and e * d % phi != 1:
         raise ValueError(f"e x d mod phi(n) = {e} x {d} mod {phi} = {e * d % phi}, not 1, "
-                         "so e and d are not a key pair; clear d to compute it")
+                         "so e and d are not a key pair; clear one of them to derive it")
 
-    if need == "e":
-        if e is not None:
-            steps.append(f"e = {e} (given): gcd({e}, {phi}) = 1")
-        elif d is not None:
-            table = egcd_table(d, phi)
-            e = table["inverse"]
-            steps.append(f"e not given, d = {d} given -> e = d^-1 mod phi(n) (extended Euclid) = {e}")
-        else:
-            e, why = choose_e(phi)
-            steps.append(f"e not given -> choose {why}: e = {e}, gcd({e}, {phi}) = 1")
-        return {"p": p, "q": q, "n": n, "phi": phi, "e": e, "d": d,
-                "steps": steps, "table": table}
-
-    # need == "d"
+    if e is not None:
+        steps.append(f"e = {e} (given): 1 < e < phi(n), gcd({e}, {phi}) = 1")
     if d is not None:
-        steps.append(f"d = {d} (given)" + (f": e x d mod phi(n) = {e} x {d} mod {phi} = 1"
-                                            if e is not None else ""))
+        steps.append(f"d = {d} (given): 1 < d < phi(n), gcd({d}, {phi}) = 1")
+
+    # Which exponent to derive from the key equation.
+    if d is None:
+        derive = "d"
+    elif e is None:
+        derive = "e"
+    else:                      # both given: derive the one this operation does not use
+        derive = "d" if need == "e" else "e"
+
+    if derive == "d":
+        d, table, eq = _solve_key_equation("e", e, phi)
     else:
-        if e is not None:
-            steps.append(f"e = {e} (given): gcd({e}, {phi}) = 1")
-        else:
-            e, why = choose_e(phi)
-            steps.append(f"e not given -> choose {why}: e = {e}, gcd({e}, {phi}) = 1")
-        table = egcd_table(e, phi)
-        d = table["inverse"]
-        steps.append(f"d not given -> d = e^-1 mod phi(n) (extended Euclid) = {d}")
-        steps.append(f"Check: e x d mod phi(n) = {e} x {d} mod {phi} = {e * d % phi}")
+        e, table, eq = _solve_key_equation("d", d, phi)
+    steps += eq
     return {"p": p, "q": q, "n": n, "phi": phi, "e": e, "d": d,
-            "steps": steps, "table": table}
+            "derived": derive, "steps": steps, "table": table}
 
 
 def build_keys(p: int, q: int, e: int | None = None) -> dict:
